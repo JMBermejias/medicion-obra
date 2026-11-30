@@ -525,6 +525,10 @@ class Handler(BaseHTTPRequestHandler):
                     'chmod +x "$BIN"\n'
                     'rm -rf "$APPDIR/upd-tmp"\n'
                     'echo REINICIANDO > "$STATUS"\n'
+                    '# Limpiar el entorno interno de PyInstaller heredado del proceso actual:\n'
+                    '# si no, el binario nuevo intenta usar el _MEI del proceso anterior.\n'
+                    'unset _PYI_ARCHIVE_FILE _PYI_PARENT_PROCESS_LEVEL _PYI_LINUX_PROCESS_NAME \\\n'
+                    '      _PYI_APPLICATION_HOME_DIR _MEIPASS2 LD_LIBRARY_PATH\n'
                     'MEDICION_NO_BROWSER=1 nohup "$BIN" >> "$LOG" 2>&1 &\n'
                     'i=0\n'
                     'while [ $i -lt 30 ]; do\n'
@@ -545,7 +549,15 @@ class Handler(BaseHTTPRequestHandler):
                     with open(sh, 'w') as f:
                         f.write(sh_script)
                     os.chmod(sh, 0o755)
-                    subprocess.Popen(['/bin/sh', sh], start_new_session=True, close_fds=True)
+                    # No heredar las variables internas de PyInstaller: el proceso
+                    # lanzado debe crear su propio directorio _MEI.
+                    child_env = dict(os.environ)
+                    for _k in ('_PYI_ARCHIVE_FILE', '_PYI_PARENT_PROCESS_LEVEL',
+                               '_PYI_LINUX_PROCESS_NAME', '_PYI_APPLICATION_HOME_DIR',
+                               '_MEIPASS2', 'LD_LIBRARY_PATH'):
+                        child_env.pop(_k, None)
+                    subprocess.Popen(['/bin/sh', sh], env=child_env,
+                                     start_new_session=True, close_fds=True)
                 except Exception as e:
                     write_update_status('ERROR_LAUNCH')
                     self._send_json(500, {'error': 'No se pudo lanzar el actualizador: %s' % e})
