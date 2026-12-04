@@ -30,9 +30,12 @@ jobs:
           echo "cur=$cur last=$last next=v$nex"
           sed -i "s/APP_VERSION='[0-9]*'/APP_VERSION='$nex'/" mediotec.html
           sed -i "s/medicion-obra-v[0-9]*/medicion-obra-v$nex/" sw.js
+          sed -i "s/^pkgver=.*/pkgver=$nex/" packaging/arch/PKGBUILD
+          sed -i "s/^\tpkgver = .*/\tpkgver = $nex/" packaging/arch/.SRCINFO
+          sed -i "s|/download/v[0-9]*/|/download/v$nex/|" packaging/arch/.SRCINFO
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add mediotec.html sw.js
+          git add mediotec.html sw.js packaging/arch/PKGBUILD packaging/arch/.SRCINFO
           if git diff --cached --quiet; then
             echo "Version ya actualizada, sin commit nuevo."
           else
@@ -156,8 +159,47 @@ jobs:
           name: linux-artifact
           path: dist/medicion-obra.deb
 
+  build-arch:
+    needs: [build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Descargar el .deb recien compilado
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-artifact
+          path: packaging/arch
+
+      - name: Construir paquete Arch (.pkg.tar.zst)
+        run: |
+          set -e
+          chmod -R a+rwX packaging/arch
+          docker run --rm \
+            -v "$PWD/packaging/arch:/pkg" \
+            -w /pkg \
+            archlinux:base-devel \
+            bash -lc '
+              set -e
+              pacman-key --init
+              pacman-key --populate archlinux
+              pacman -Syu --noconfirm --needed
+              pacman -S --noconfirm --needed libarchive
+              useradd -m builder
+              chown -R builder:builder /pkg
+              su builder -c "makepkg --noconfirm --cleanbuild"
+            '
+
+      - name: Subir paquete Arch como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: arch-artifact
+          path: packaging/arch/*.pkg.tar.zst
+
   release:
-    needs: [build-windows, build-android, build-linux]
+    needs: [build-windows, build-android, build-linux, build-arch]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -182,7 +224,7 @@ jobs:
           set -e
           tag="${{ steps.version.outputs.tag }}"
           echo "Tag: $tag"
-          ls -la artifacts/exe-artifact artifacts/apk-artifact artifacts/linux-artifact
+          ls -la artifacts/exe-artifact artifacts/apk-artifact artifacts/linux-artifact artifacts/arch-artifact
           if [ "$tag" = "v1" ]; then
             echo "No se detecto version valida, abortando"
             exit 1
@@ -199,11 +241,12 @@ jobs:
           **Escritorio (Windows):** descarga **MedicionObra.exe** y ejecutalo.
           **Android:** descarga **app-debug.apk** e instalalo (permite origenes desconocidos).
           **Linux (Debian/Ubuntu):** descarga **medicion-obra.deb** e instala con `sudo dpkg -i medicion-obra.deb` (o doble clic).
+          **Arch Linux:** descarga **medicion-obra-<version>-1-x86_64.pkg.tar.zst** e instala con `sudo pacman -U medicion-obra-*.pkg.tar.zst`.
 
           ### Notas
           - Escritorio y movil comparten la misma autenticacion (usuario + contrasena).
           - El APK funciona standalone con Firebase (no necesita el PC encendido).
-          - El escritorio detecta actualizaciones, las descarga y te avisa para que las apliques (apaga la app y ejecuta el archivo nuevo).
+          - El escritorio detecta actualizaciones, las descarga y se reinicia solo con la version nueva.
 
           ### Aviso del antivirus (falso positivo)
           Algunos antivirus (Windows Defender) pueden marcar **MedicionObra.exe** como `Trojan:Win32/Wacatac.B!ml`. Es un **falso positivo**: salta por la heuristica de Machine Learning sobre ejecutables "onefile" compilados con PyInstaller, no porque el programa tenga virus. Es una aplicacion propia de codigo abierto (repositorio publico JMBermejias/medicion-obra).
@@ -215,5 +258,6 @@ jobs:
             artifacts/exe-artifact/*.exe \
             artifacts/apk-artifact/*.apk \
             artifacts/linux-artifact/*.deb \
+            artifacts/arch-artifact/*.pkg.tar.zst \
             --title "Medicion Obra $tag" \
             --notes-file notas.md

@@ -1,0 +1,51 @@
+# Maintainer: JMBernabeu <jmbernabeu@users.noreply.github.com>
+# Medicion Obra - Paquete para Arch Linux
+#
+# Compilar e instalar desde este directorio:
+#   makepkg -si
+#
+# El paquete reutiliza el contenido del .deb oficial (binario PyInstaller,
+# lanzador, .desktop e iconos) para que el comportamiento y el auto-update
+# sean identicos en Arch Linux, Debian y Ubuntu.
+
+pkgname=medicion-obra
+pkgver=65
+pkgrel=1
+pkgdesc="Sistema de medicion de obras (servidor local + navegador)"
+arch=('x86_64')
+url="https://github.com/JMBermejias/medicion-obra"
+license=('GPL-3.0-or-later')
+depends=('glibc' 'zlib')
+optdepends=('xdg-utils: abrir el navegador automaticamente')
+options=('!strip' '!debug')
+install=medicion-obra.install
+
+_debname="medicion-obra.deb"
+# Si el .deb esta junto al PKGBUILD (por ejemplo en la CI) se usa ese archivo;
+# si no, se descarga el asset del release correspondiente a pkgver.
+if [ -f "$startdir/$_debname" ]; then
+  source=("$_debname")
+else
+  source=("https://github.com/JMBermejias/medicion-obra/releases/download/v${pkgver}/${_debname}")
+fi
+sha256sums=('SKIP')
+
+package() {
+  cd "$srcdir"
+
+  # El .deb es un archivo ar con un miembro data.tar.* (zst/xz/gz).
+  # libarchive (bsdtar) lee ambos formatos, asi que no hace falta dpkg.
+  local data_member
+  data_member=$(bsdtar -tf "$_debname" | grep -E '^data\.tar\.' | head -n 1)
+  if [ -z "$data_member" ]; then
+    echo "ERROR: no se encontro data.tar.* dentro de $_debname" >&2
+    return 1
+  fi
+
+  bsdtar -xf "$_debname" "$data_member"
+  bsdtar -xf "$data_member" -C "$pkgdir"
+
+  # El .deb ya incluye /usr/bin/medicion-obra, el binario, el .desktop y
+  # los iconos. Se conservan tal cual para que el lanzador y el auto-update
+  # funcionen igual que en Debian/Ubuntu.
+}

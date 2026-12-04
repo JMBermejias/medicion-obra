@@ -22,8 +22,14 @@ if is_up; then
     exit 0
 fi
 
+# Preferir el binario actualizado por el auto-update del usuario; si no
+# existe, usar el binario instalado por el paquete del sistema.
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/MedicionObra"
+BIN="$DATA_DIR/medicion-obra-bin"
+[ -x "$BIN" ] || BIN="/usr/bin/medicion-obra-bin"
+
 # Arrancar el servidor en segundo plano (el wrapper abre el navegador).
-MEDICION_NO_BROWSER=1 nohup /usr/bin/medicion-obra-bin >/dev/null 2>&1 &
+MEDICION_NO_BROWSER=1 nohup "$BIN" >/dev/null 2>&1 &
 PID=$!
 
 # Esperar a que el servidor este listo (max 15s).

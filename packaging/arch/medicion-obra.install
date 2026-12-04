@@ -1,0 +1,9 @@
+post_install() {
+  echo "Medicion Obra instalado."
+  echo "Ejecuta 'medicion-obra' o buscalo en el menu de aplicaciones."
+  echo "Los datos se guardan en ~/.local/share/MedicionObra"
+}
+
+post_upgrade() {
+  post_install
+}
