@@ -9,7 +9,7 @@
 # sean identicos en Arch Linux, Debian y Ubuntu.
 
 pkgname=medicion-obra
-pkgver=65
+pkgver=66
 pkgrel=1
 pkgdesc="Sistema de medicion de obras (servidor local + navegador)"
 arch=('x86_64')

@@ -1,6 +1,6 @@
 pkgbase = medicion-obra
 	pkgdesc = Sistema de medicion de obras (servidor local + navegador)
-	pkgver = 65
+	pkgver = 66
 	pkgrel = 1
 	url = https://github.com/JMBermejias/medicion-obra
 	install = medicion-obra.install
@@ -11,7 +11,7 @@ pkgbase = medicion-obra
 	optdepends = xdg-utils: abrir el navegador automaticamente
 	options = !strip
 	options = !debug
-	source = https://github.com/JMBermejias/medicion-obra/releases/download/v65/medicion-obra.deb
+	source = https://github.com/JMBermejias/medicion-obra/releases/download/v66/medicion-obra.deb
 	sha256sums = SKIP
 
 pkgname = medicion-obra
